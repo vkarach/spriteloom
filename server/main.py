@@ -281,6 +281,12 @@ def _preload_klein(on_fatal=None):
     _gpu_executor.submit(models.get, "klein").add_done_callback(done)
 
 
+def _allowed_origins(port):
+    # browsers always send Origin; Aseprite sends none or the server's own address
+    return [None] + [f"{scheme}://{name}:{port}" for scheme in ("http", "ws")
+                     for name in ("127.0.0.1", "localhost")]
+
+
 async def serve(host="127.0.0.1", port=8765, stop=None, on_ready=None,
                 preload=False):
     if not models._factories:
@@ -298,7 +304,8 @@ async def serve(host="127.0.0.1", port=8765, stop=None, on_ready=None,
         _preload_klein(on_fatal)
     # no keepalive: the 20s ping timeout killed sockets mid-job
     async with websockets.serve(_handler, host, port, max_size=64 * 2**20,
-                                ping_interval=None):
+                                ping_interval=None,
+                                origins=_allowed_origins(port)):
         log.info("Spriteloom server on ws://%s:%s", host, port)
         if on_ready:
             on_ready()

@@ -64,3 +64,20 @@ def test_drop_benign_handshake_aborts_swallows_connection_closed():
 def test_drop_benign_handshake_aborts_keeps_other_errors():
     record = _record_with_exc(ValueError("bad handshake"))
     assert DropBenignHandshakeAborts().filter(record) is True
+
+
+@pytest.mark.parametrize("origin", ["https://evil.example", "http://localhost:3000", "null"])
+def test_browser_pages_cannot_connect(server_thread, origin):
+    async def go():
+        async with websockets.connect(f"ws://{HOST}:{PORT}", origin=origin):
+            pass
+    with pytest.raises(websockets.exceptions.InvalidStatus):
+        asyncio.run(go())
+
+
+def test_own_address_as_origin_is_accepted(server_thread):
+    async def go():
+        async with websockets.connect(f"ws://{HOST}:{PORT}", origin=f"http://{HOST}:{PORT}") as ws:
+            await ws.send(json.dumps({"type": "ping"}))
+            return json.loads(await ws.recv())
+    assert asyncio.run(go())["type"] == "pong"
